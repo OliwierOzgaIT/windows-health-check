@@ -22,8 +22,10 @@ Works in Windows PowerShell 5.1, which comes with Windows 10 and 11. No extra mo
 ```powershell
 git clone https://github.com/OliwierOzgaIT/windows-health-check.git
 cd windows-health-check
-powershell -ExecutionPolicy Bypass -File .\Get-HealthReport.ps1
+powershell -ExecutionPolicy RemoteSigned -File .\Get-HealthReport.ps1
 ```
+
+`-ExecutionPolicy RemoteSigned` only applies to this one run and does not change the setting on the PC. It runs scripts made on this PC or cloned with git, but still blocks unsigned scripts downloaded from the internet. If you downloaded the repo as a ZIP instead of using `git clone`, Windows marks the files as downloaded, so unblock the script first with `Unblock-File .\Get-HealthReport.ps1`.
 
 The report goes to the `reports` folder and is named after the computer and the time, for example `PC01_2026-12-05_1430.html`.
 
@@ -40,6 +42,18 @@ Options:
 | `-DnsTestName` | microsoft.com | Name used to test DNS |
 
 The script exits with code 1 when it finds a problem and 0 when everything is fine, so it can also run from Task Scheduler.
+
+## Security choices
+
+This is a small helpdesk script, not a certified or audited tool. I used CIS Controls v8.1, NIST CSF 2.0 and ISO/IEC 27001:2022 (Annex A) as a checklist, starting with basic cyber hygiene (CIS IG1). Most of that list does not apply here, because the script has no accounts, passwords, open ports or stored data.
+
+| What I did | Why this way | Based on |
+|---|---|---|
+| The run command uses `-ExecutionPolicy RemoteSigned` for that one run, not `Bypass` | `Bypass` turns the check off, so an unsigned script downloaded from the internet would also run without a question. With `RemoteSigned` the script from `git clone` runs, but a downloaded copy is stopped until you unblock it on purpose | NIST PR.PS-05, ISO A.8.7 |
+| The script only reads the system state, the only thing it writes is the report, and it needs no admin rights | It runs on a user's PC during a ticket. If it needed admin rights, every run would need an admin account, and a mistake in the script could change the system | CIS 5.4, NIST PR.AA-05, ISO A.8.2 |
+| The report stays on the PC, in `reports`, which git ignores. The screenshot above hides the computer name, the user name and the IP addresses | The report shows the computer and user name, IP addresses and running programs. If it went to GitHub with the code, anyone could read it | CIS 3.3, NIST PR.AA-05, ISO A.8.3 |
+
+**Not covered here:** a code signing certificate, so the script could also run where only signed scripts are allowed (`AllSigned`), and removing the user name and IP addresses from the report before it is attached to a ticket.
 
 ## Problems I ran into
 
